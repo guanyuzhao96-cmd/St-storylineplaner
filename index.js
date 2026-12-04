@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.1',
+    version: '1.0.2',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -178,6 +178,18 @@ function initStorylinePlanner() {
   }
   globalThis.storylinePlanner = plugin;
   try { plugin.onChatChanged(); } catch (e) { console.error('[storyline-planner] 读取作用域失败', e); }
+  // 打开面板（浮动按钮和设置页入口共用）：显示容器，首次打开时挂载面板。
+  const openPanel = () => {
+    const doc = globalThis.document;
+    const root = doc?.getElementById('slp-root');
+    if (!root) return;
+    root.style.display = 'block';
+    if (!root.dataset.mounted) {
+      plugin.mountPanel(root);
+      root.dataset.mounted = '1';
+    }
+  };
+  globalThis.storylinePlanner.openPanel = openPanel;
   try {
     const doc = globalThis.document;
     if (!doc?.body) return;
@@ -202,6 +214,35 @@ function initStorylinePlanner() {
   } catch (e) {
     console.error('[storyline-planner] 挂载浮动按钮失败', e);
   }
+  // 在酒馆的扩展设置抽屉里注册一个入口（2026-12-04 真机反馈：用户在设置抽屉的
+  // 扩展列表里找不到“故事线规划”这一栏——因为之前只挂了浮动按钮，从没往设置抽屉
+  // 里注册过。抽屉容器是 #extensions_settings；settings.html 是另一条并行入口，
+  // 两边都用 .slp-settings-section 标记去重，只留一个）。
+  registerSettingsSection(openPanel);
+}
+
+function registerSettingsSection(openPanel) {
+  try {
+    const doc = globalThis.document;
+    const container = doc?.getElementById('extensions_settings');
+    if (!container) return false;
+    if (container.querySelector('.slp-settings-section')) return true;
+    const section = doc.createElement('div');
+    section.className = 'slp-settings-section inline-drawer';
+    section.innerHTML = '<div class="inline-drawer-toggle inline-drawer-header"><b>故事线规划</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div><div class="inline-drawer-content"><p>点/线/面按世界书切分，交叉事件共享结果，优化模式可改角色资料。</p></div>';
+    const content = section.querySelector('.inline-drawer-content');
+    const btn = doc.createElement('input');
+    btn.type = 'button';
+    btn.className = 'menu_button';
+    btn.value = '打开故事线面板';
+    btn.addEventListener('click', () => { try { openPanel(); } catch (e) { console.error('[storyline-planner] 打开面板失败', e); } });
+    content.appendChild(btn);
+    container.appendChild(section);
+    return true;
+  } catch (e) {
+    console.error('[storyline-planner] 注册设置入口失败', e);
+    return false;
+  }
 }
 
 if (typeof document !== 'undefined') {
@@ -214,6 +255,14 @@ if (typeof document !== 'undefined') {
     try { globalThis.jQuery(initStorylinePlanner); } catch { /* 忽略，上面已初始化 */ }
   }
   setTimeout(initStorylinePlanner, 1500);
+  // 设置抽屉是后加载的：初始化时容器可能还没出现，2 秒 / 5 秒后再试一次注册
+  //（registerSettingsSection 自带去重，已注册过就直接返回）。
+  setTimeout(() => {
+    try { globalThis.storylinePlanner && registerSettingsSection(globalThis.storylinePlanner.openPanel); } catch { /* 忽略 */ }
+  }, 2000);
+  setTimeout(() => {
+    try { globalThis.storylinePlanner && registerSettingsSection(globalThis.storylinePlanner.openPanel); } catch { /* 忽略 */ }
+  }, 5000);
 }
 
 export default createPlugin;
