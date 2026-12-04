@@ -12,6 +12,10 @@ import { validatePoint } from './point.js';
 import { validateLine } from './lines.js';
 import { validateOutline } from './outline.js';
 import { fail, succeed } from './validate.js';
+import {
+  buildLineGenerationPrompt, buildPointCardPrompt, buildOutlinePrompt,
+  buildDirectionDraftPrompt, extractJsonBlock,
+} from './prompts.js';
 
 export const CARD_KINDS = Object.freeze(['point', 'line', 'outline']);
 
@@ -56,4 +60,73 @@ export function applyCardToWorldBook(worldBookData, card) {
   if (card.kind === 'line') data.lines = [...(data.lines ?? []), card.payload];
   if (card.kind === 'outline') data.outlines = [...(data.outlines ?? []), card.payload];
   return succeed(data);
+}
+
+// ---- v1.0 真 LLM 生成 ----
+// 用宿主已配好的模型生成一张卡片：先拼作用域过滤后的提示词，再调 host.generate()，
+// 再按 JSON 合同解析并校验。任何一步失败都返回 { ok:false, mode:'manual-draft', prompt }，
+// 调用方在 UI 上如实显示“手动草稿模式”（附提示词，用户可手填），绝不假装已生成。
+// 生成结果永远是 draft，应用前必须经 createCard 校验、用户确认后才写回。
+export async function generateCardWithLLM(host, scoped, kind, worldBookId, userAsk = '', characters = []) {
+  const builders = { line: buildLineGenerationPrompt, point: buildPointCardPrompt, outline: buildOutlinePrompt };
+  const builder = builders[kind];
+  if (!builder) return fail([`卡片类型只能是 ${CARD_KINDS.join(' / ')}`]);
+  if (!worldBookId) return fail(['卡片必须带 worldBookId']);
+  const prompt = kind === 'point'
+    ? builder(scoped, userAsk)
+    : kind === 'line' ? builder(scoped, characters) : builder(scoped);
+  if (!host || typeof host.generate !== 'function') {
+    return { ok: false, errors: ['宿主生成接口不可用'], mode: 'manual-draft', prompt };
+  }
+  const gen = await host.generate(prompt);
+  if (!gen.ok) {
+    return { ok: false, errors: [`生成失败：${gen.error ?? 'llm-unavailable'}`], mode: 'manual-draft', prompt };
+  }
+  const parsed = extractJsonBlock(gen.text);
+  if (!parsed) {
+    return { ok: false, errors: ['模型返回的不是合法 JSON'], mode: 'manual-draft', prompt, raw: gen.text };
+  }
+  // line 接受两种返回：合同里的 {"lines":[...]}，或直接一个线对象（可收敛的局部差异不拒整批）。
+  const payload = kind === 'line'
+    ? (parsed.lines ?? [])[0] ?? (parsed.name ? parsed : null)
+    : parsed;
+  if (!payload || typeof payload !== 'object') {
+    return { ok: false, errors: ['模型返回里没有可用的卡片内容'], mode: 'manual-draft', prompt, raw: gen.text };
+  }
+  const card = createCard(kind, worldBookId, payload);
+  if (!card.ok) return { ...card, mode: 'manual-draft', prompt, raw: gen.text };
+  return { ...card, via: gen.via };
+}
+
+// 方向草稿生成：同样走宿主模型，失败也降级为手动草稿（附提示词）。
+export async function generateDirectionWithLLM(host, scoped, storylineName = '') {
+  const prompt = buildDirectionDraftPrompt(scoped, storylineName);
+  if (!host || typeof host.generate !== 'function') {
+    return { ok: false, errors: ['宿主生成接口不可用'], mode: 'manual-draft', prompt };
+  }
+  const gen = await host.generate(prompt);
+  if (!gen.ok) {
+    return { ok: false, errors: [`生成失败：${gen.error ?? 'llm-unavailable'}`], mode: 'manual-draft', prompt };
+  }
+  const parsed = extractJsonBlock(gen.text);
+  if (!parsed) {
+    return { ok: false, errors: ['模型返回的不是合法 JSON'], mode: 'manual-draft', prompt, raw: gen.text };
+  }
+  return succeed({
+    currentNode: String(parsed.currentNode ?? ''),
+    next: String(parsed.next ?? ''),
+    pace: String(parsed.pace ?? ''),
+    goal: String(parsed.goal ?? ''),
+    forbidden: String(parsed.forbidden ?? ''),
+    crossovers: Array.isArray(parsed.crossovers) ? parsed.crossovers.map(String) : [],
+  });
+}
+
+// 间聊天记录（纯函数）：按世界书分组存，调用方经 store 落盘。
+export function appendSpaceMessage(history, worldBookId, role, text) {
+  const h = { ...(history ?? {}) };
+  const list = [...(h[String(worldBookId)] ?? [])];
+  list.push({ role, text: String(text ?? ''), createdAt: new Date().toISOString() });
+  h[String(worldBookId)] = list.slice(-100);
+  return h;
 }

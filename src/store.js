@@ -18,7 +18,21 @@ export const STORE_KEY = 'storyline-planner';
 export const STORE_VERSION = 1;
 
 export function emptyData() {
-  return { version: STORE_VERSION, byWorldBook: {}, bindings: {}, optimizeMode: false, updatedAt: null };
+  return {
+    version: STORE_VERSION,
+    byWorldBook: {}, bindings: {}, optimizeMode: false, updatedAt: null,
+    // v1.0 新增键（旧存档读到时由 readRaw 补默认值，见下）：
+    backups: [],            // 角色资料 / 方向条目写回前的原内容备份（见 backup.js）
+    snapshots: [],          // 点线面状态快照（见 snapshot.js）
+    mappings: {},           // 手动“世界书 -> 线”映射表（见 autogen.js）
+    theater: {},            // 小剧场草稿，按 worldBookId 分组
+    coordinates: [],        // 收藏楼层 / 标签
+    memory: {},             // 每条线的记忆摘要，按 lineId 分组
+    ledger: [],             // 暗账批注池
+    calendar: null,         // 共享校园日历 { startDate, currentDate }
+    spaceHistory: {},       // 间聊天记录，按 worldBookId 分组
+    directionEntries: {},   // 方向条目写回记录，按 worldBookId：{ mode: 'direct'|'fallback', updatedAt }
+  };
 }
 
 export function createStore(host) {
@@ -26,10 +40,11 @@ export function createStore(host) {
   let memoryDirty = false;
 
   const readRaw = () => {
+    // 旧存档（v0.1 只有 byWorldBook/bindings/optimizeMode）读到时补齐 v1.0 新增键，
+    // 不丢已有数据；version 统一写回当前版。
     if (host?.isAvailable?.()) {
       const md = host.readChatMetadata?.() ?? {};
       const raw = md[STORE_KEY];
-      if (raw && typeof raw === 'object' && raw.version === STORE_VERSION) return clone(raw);
       if (raw && typeof raw === 'object') return { ...emptyData(), ...clone(raw), version: STORE_VERSION };
     }
     return clone(memory);

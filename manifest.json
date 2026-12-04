@@ -1,1 +1,11 @@
-{"author":"","css":"style.css","description":"点（日程）线（事件线）面（大纲）按世界书切分：只显示当前已开世界书绑定的故事线；交叉事件共享结果；间按世界书过滤；优化模式可改角色资料。","display_name":"故事线规划","homePage":"","js":"index.js","name":"storyline-planner","requires":[],"version":"0.1.0"}
+{
+  "author": "",
+  "css": "style.css",
+  "description": "点（日程）线（事件线）面（大纲）按世界书切分：只显示当前已开世界书绑定的故事线；交叉事件共享结果；间按世界书过滤；优化模式可改角色资料。",
+  "display_name": "故事线规划",
+  "homePage": "",
+  "js": "index.js",
+  "name": "storyline-planner",
+  "requires": [],
+  "version": "1.0.0"
+}

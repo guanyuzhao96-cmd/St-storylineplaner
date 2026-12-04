@@ -1,6 +1,6 @@
-// 故事线规划（storyline-planner）v0.1 入口：只做组装，不做业务。
-// 业务全部在 src/ 里，入口只做三件事：建 host 适配层、建存储门面、
-// 把各域拼成一个 plugin 对象并挂到宿主事件上。
+// 故事线规划（storyline-planner）v1.0 入口：只做组装，不做业务。
+// 业务全部在 src/ 里，面板在 src/ui/ 里；入口只做三件事：建 host 适配层、
+// 建存储门面、把各域拼成一个 plugin 对象并挂到宿主事件上。
 // 原插件 9895 行 index.js 的教训：入口绝不写设置页、绝不写业务逻辑、绝不直接调 getContext()。
 
 import { createHostAdapter } from './src/host.js';
@@ -10,8 +10,14 @@ import { createPoint } from './src/point.js';
 import { createLine } from './src/lines.js';
 import { createOutline } from './src/outline.js';
 import { createCrossover, checkSharedOutcomeConsistency } from './src/crossover.js';
-import { buildSpaceContext, createCard } from './src/space.js';
-import { detectTemplate, buildDirectionEntry } from './src/optimize.js';
+import { buildSpaceContext, createCard, generateCardWithLLM, generateDirectionWithLLM } from './src/space.js';
+import { detectTemplate, buildDirectionEntry, buildDirectionEntryFallback, buildDirectionDraft, resolveDirectionEntryMode, applyOptimizeEdit } from './src/optimize.js';
+import { generateLineDrafts, generatePointDrafts } from './src/autogen.js';
+import { detectCrossoverCandidates, toDetectEntries } from './src/detect.js';
+import { createBackup, addBackup, restoreBackup } from './src/backup.js';
+import { takeSnapshot, restoreSnapshot } from './src/snapshot.js';
+import { exportWorldBook, importWorldBook } from './src/io.js';
+import { mountPanel } from './src/ui/panel.js';
 
 export function createPlugin({ contextGetter = null } = {}) {
   const host = createHostAdapter({ contextGetter });
@@ -34,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '0.1.0',
+    version: '1.0.0',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -53,20 +59,134 @@ export function createPlugin({ contextGetter = null } = {}) {
     // 纯函数域的薄封装：创建前校验，失败返回 { ok:false, errors }，不抛错。
     createPoint, createLine, createOutline, createCrossover,
     checkSharedOutcomeConsistency, createCard, detectTemplate, buildDirectionEntry,
-    // 宿主事件接线：v0.1 只在切聊天时重算作用域，不做自动生成、不做补偿恢复。
+    buildDirectionEntryFallback, resolveDirectionEntryMode, buildDirectionDraft, applyOptimizeEdit,
+    createBackup, restoreBackup,
+    // LLM 生成（宿主已配好的模型；不可用时返回 manual-draft，不假装已生成）。
+    generateText(prompt, opts) { return host.generate(prompt, opts); },
+    generateCard(kind, worldBookId, userAsk) {
+      const { points, lines, outlines, crossovers } = scopedData();
+      return generateCardWithLLM(host, { points, lines, outlines, crossovers }, kind, worldBookId, userAsk);
+    },
+    generateDirection(storylineName) {
+      const { points, lines, outlines, crossovers } = scopedData();
+      return generateDirectionWithLLM(host, { points, lines, outlines, crossovers }, storylineName);
+    },
+    // 自动生成线清单：只出草稿（needsConfirm），确认写入由调用方经 saveConfirmed 执行。
+    async autoGenerateLines(worldBookId) {
+      const scope = getScope();
+      const storyline = scope.storylines.find((s) => s.worldBookId === worldBookId);
+      const entries = await host.loadWorldBookEntries(worldBookId);
+      const r = generateLineDrafts(entries, {
+        worldBookId, storylineId: storyline?.storylineId,
+        manualMapping: store.read().mappings,
+      });
+      if (!r.ok) return r;
+      return {
+        ok: true,
+        value: {
+          ...r.value,
+          pointDrafts: generatePointDrafts(r.value.drafts, { worldBookId, storylineId: storyline?.storylineId }),
+        },
+      };
+    },
+    async confirmLineDrafts(worldBookId, lineDrafts, pointDrafts = []) {
+      const lines = lineDrafts.map(({ status, kind, ...rest }) => rest);
+      const points = pointDrafts.map(({ status, needsDate, lineId, ...rest }) => rest);
+      return store.saveConfirmed((data) => {
+        const b = data.byWorldBook[worldBookId] ?? { points: [], lines: [], outlines: [], crossovers: [] };
+        const names = new Set(b.lines.map((l) => l.name));
+        b.lines = [...b.lines, ...lines.filter((l) => !names.has(l.name))];
+        b.points = [...b.points, ...points];
+        data.byWorldBook[worldBookId] = b;
+        return data;
+      });
+    },
+    // 交叉候选自动检测：扫已开世界书，只列候选，不建事件。
+    async detectCrossovers() {
+      const scope = getScope();
+      const data = store.read();
+      const books = [];
+      for (const s of scope.storylines) {
+        const entries = await host.loadWorldBookEntries(s.worldBookId);
+        books.push({
+          worldBookId: s.worldBookId, storylineId: s.storylineId,
+          entries: toDetectEntries(entries),
+          points: (data.byWorldBook[s.worldBookId]?.points ?? []).map((p) => ({ date: p.date, title: p.title })),
+        });
+      }
+      return detectCrossoverCandidates(books);
+    },
+    // 方向条目：写回 + 读取回退检测（见 host.ensureDirectionEntry）。
+    ensureDirectionEntry(worldBookId, storylineId, direction) {
+      return host.ensureDirectionEntry(worldBookId, storylineId, direction);
+    },
+    // 备份：写回世界书前先备份原条目（调用方在写回前调这个）。
+    backupEntry(entry, meta) {
+      const r = createBackup(entry, meta);
+      if (!r.ok) return r;
+      store.applyLocal((d) => { d.backups = addBackup(d.backups, r.value); return d; });
+      return r;
+    },
+    // 快照（时间旅行）：拍 / 恢复（恢复走 saveConfirmed）。
+    takeSnapshot(label) {
+      const s = takeSnapshot(store.read(), label);
+      if (!s.ok) return s;
+      store.applyLocal((d) => { d.snapshots = [...(d.snapshots ?? []), s.value]; return d; });
+      return s;
+    },
+    async restoreSnapshot(id) {
+      const r = restoreSnapshot(store.read().snapshots ?? [], id);
+      if (!r.ok) return r;
+      const saved = await store.saveConfirmed(() => r.value.data);
+      return { ...r, saveState: saved.state };
+    },
+    // 导入导出（按世界书）。
+    exportBook(worldBookId) { return exportWorldBook(store.read(), worldBookId); },
+    async importBook(json, worldBookId, opts) {
+      const r = importWorldBook(json, store.read(), worldBookId, opts);
+      if (!r.ok) return r;
+      const saved = await store.saveConfirmed(() => r.value.data);
+      return { ...r, saveState: saved.state };
+    },
+    // 面板挂载（浏览器环境）。
+    mountPanel(root) { return mountPanel(root, plugin); },
+    // 宿主事件接线：只在切聊天时重算作用域，不做自动生成、不做补偿恢复。
     onChatChanged() { return getScope(); },
-    destroy() { /* v0.1 无常驻监听器，无需清理 */ },
+    destroy() { /* 无常驻监听器，无需清理 */ },
   };
   return plugin;
 }
 
 // SillyTavern 宿主加载时自动初始化：宿主环境才有 jQuery / SillyTavern 全局量，
 // node --test 里没有，自动跳过，不影响测试。
+// 面板以一个可收起的浮动按钮 + 面板容器挂在 body 上，点按钮展开/收起。
 if (typeof globalThis !== 'undefined' && typeof globalThis.jQuery === 'function') {
   globalThis.jQuery(() => {
     const plugin = createPlugin({ contextGetter: () => globalThis.SillyTavern?.getContext?.() ?? null });
     globalThis.storylinePlanner = plugin;
     plugin.onChatChanged();
+    try {
+      const doc = globalThis.document;
+      if (doc?.body) {
+        const root = doc.createElement('div');
+        root.id = 'slp-root';
+        root.style.display = 'none';
+        doc.body.appendChild(root);
+        const btn = doc.createElement('button');
+        btn.id = 'slp-fab';
+        btn.className = 'slp-fab';
+        btn.textContent = '故事线';
+        btn.addEventListener('click', () => {
+          const show = root.style.display === 'none';
+          root.style.display = show ? 'block' : 'none';
+          if (show && !root.dataset.mounted) {
+            plugin.mountPanel(root);
+            root.dataset.mounted = '1';
+          }
+        });
+        doc.body.appendChild(btn);
+      }
+    } catch { /* 面板挂载失败不影响插件核心功能 */ }
   });
 }
 

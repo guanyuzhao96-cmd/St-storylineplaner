@@ -1,10 +1,43 @@
-/* 故事线规划 v0.1：小而够用的样式，全部以 .slp- 开头，避免与宿主和其他插件冲突。 */
-.slp-panel { font-size: 14px; line-height: 1.5; }
-.slp-panel h3 { margin: 0.5em 0; font-size: 15px; }
+/* 故事线规划 v1.0：面板样式，全部以 .slp- 开头，避免与宿主和其他插件冲突。 */
+.slp-panel { font-size: 14px; line-height: 1.5; max-width: 720px; }
+.slp-panel h2, .slp-panel h3 { margin: 0.5em 0; }
+.slp-panel h2 { font-size: 16px; }
+.slp-panel h3 { font-size: 15px; }
+.slp-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.slp-title { margin: 0; }
+.slp-badge { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 1px 8px; opacity: 0.85; }
+.slp-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
+.slp-tab { border: 1px solid var(--hatch-widget-border, #8884); background: transparent; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.slp-tab-active { font-weight: 700; border-width: 2px; }
+.slp-content { min-height: 120px; }
 .slp-group { border: 1px solid var(--hatch-widget-border, #8884); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
 .slp-group-title { font-weight: 700; margin-bottom: 4px; }
-.slp-item { padding: 4px 0; border-top: 1px dashed var(--hatch-widget-border, #8884); }
+.slp-item { padding: 6px 0; border-top: 1px dashed var(--hatch-widget-border, #8884); }
 .slp-item:first-of-type { border-top: none; }
 .slp-tag { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
 .slp-hidden-note { opacity: 0.7; font-size: 12px; }
+.slp-muted { opacity: 0.75; }
+.slp-empty { opacity: 0.8; }
+.slp-warn { color: #b3261e; }
 .slp-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
+.slp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
+.slp-form { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.slp-field { display: block; margin: 6px 0; }
+.slp-field-input { display: block; width: 100%; }
+.slp-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
+.slp-input, .slp-select, .slp-textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--hatch-widget-border, #8888); border-radius: 6px; background: var(--hatch-widget-surface, transparent); color: var(--hatch-widget-text, inherit); }
+.slp-input-wide, .slp-textarea { width: 100%; box-sizing: border-box; }
+.slp-btn { font: inherit; padding: 4px 10px; border: 1px solid var(--hatch-widget-border, #8888); border-radius: 6px; background: var(--hatch-widget-surface, transparent); color: var(--hatch-widget-text, inherit); cursor: pointer; }
+.slp-btn-sm { padding: 2px 8px; font-size: 12px; }
+.slp-btn-primary { font-weight: 700; }
+.slp-btn-danger { color: #b3261e; }
+.slp-btn:disabled { opacity: 0.5; cursor: default; }
+.slp-pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--hatch-widget-surface-muted, #8881); border-radius: 6px; padding: 6px 8px; max-height: 300px; overflow: auto; }
+.slp-draft { border-style: dashed; border-width: 2px; }
+.slp-toast { margin: 6px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid currentColor; }
+.slp-toast-ok { color: #1b5e20; }
+.slp-toast-error { color: #b3261e; }
+.slp-toast-info { color: inherit; }
+.slp-status { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--hatch-widget-border, #8884); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.slp-fab { position: fixed; right: 16px; bottom: 16px; z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; }
+#slp-root { position: fixed; right: 16px; bottom: 64px; z-index: 9998; width: min(720px, 92vw); max-height: 80vh; overflow: auto; background: var(--hatch-widget-bg, #fff); border: 1px solid var(--hatch-widget-border, #8888); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 24px var(--hatch-widget-shadow, #0003); }
