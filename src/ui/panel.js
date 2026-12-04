@@ -54,7 +54,7 @@ export function mountPanel(root, plugin) {
     const data = plugin.store.read();
     const cap = plugin.host.getGenerateCapability();
     header.append(
-      el('h2', { class: 'slp-title', text: '故事线规划 v1.0' }),
+      el('h2', { class: 'slp-title', text: `故事线规划 v${plugin.version ?? '1.0'}` }),
       el('span', { class: 'slp-badge', text: cap === 'none' ? 'LLM：手动草稿模式' : `LLM：${cap === 'quiet-prompt' ? '宿主模型可用' : 'generateRaw可用'}` }),
       el('span', { class: 'slp-badge', text: data.optimizeMode ? '优化模式：开' : '优化模式：关' }),
       el('span', { class: 'slp-badge', text: scope.isEmpty ? '未开世界书' : `已开 ${scope.storylines.length} 本` }),

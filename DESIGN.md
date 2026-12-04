@@ -7,6 +7,9 @@
 > v1.0 相对 v0.1：接通真实 LLM、自动生成线清单、完整 UI 面板、备份回退、
 > 方向条目自动生成与读取回退、交叉 3+ 线与合流、轻量版其他模块、导入导出。
 > §10 的 7 条未定项已全部收口（见 §10）。
+> v1.0.1：初始化不再只认 jQuery，浮动按钮加紫色底色（深色主题可见）。
+> v1.0.2：设置抽屉里注册“故事线规划”栏 + settings.html，第二个面板入口。
+> v1.0.3：修“入口有了、点开没反应”（见 §13）。
 
 ## 0. 总览
 
@@ -311,4 +314,39 @@ src/ui/optimize-ui.js src/ui/direction-ui.js src/ui/backup-ui.js src/ui/extras-u
 test/scope.test.js test/templates.test.js test/crossover.test.js test/store.test.js
 test/autogen.test.js test/crossover3.test.js test/detect.test.js test/backup.test.js
 test/io.test.js test/direction.test.js test/host-generate.test.js test/extras.test.js
+test/browser-init.test.js
+settings.html
 ```
+
+## 13. 入口与点击流程（v1.0.3）
+
+面板有两个入口，都通向同一个 `openPanel`：
+
+1. **浮动按钮**：页面右下角紫色「故事线」按钮（`#slp-fab`），点一下打开、再点收起。
+2. **设置抽屉**：酒馆设置抽屉 `#extensions_settings` 里的「故事线规划」栏
+   （`.slp-settings-section`），点标题展开，点「打开故事线面板」按钮打开。
+   这一栏有两条来源——`index.js` 的 `registerSettingsSection` 注入，
+   和 ST 载入 `settings.html`——两边用同一个类名标记去重，只留一个。
+
+v1.0.3 之前“点开没反应”的四个根因（都在模拟酒馆 DOM 里复现过，见
+`test/browser-init.test.js` 的注释）：
+
+1. `settings.html` 的按钮用内联 `onclick`，宿主载入设置抽屉时可能剥掉/不执行。
+   修：按钮只带 `.slp-settings-open-btn` 类，不用内联 onclick。
+2. JS 注入的设置栏完全没有自己的折叠处理，点标题展开全靠宿主抽屉处理器——
+   宿主只在抽屉初次加载时绑定，后注入的栏点标题没反应，里面的按钮根本点不到。
+   修：`installSettingsDelegation` 在 document 级装一次委托，折叠用内联 style
+   切换（不依赖宿主的绑定时机和 `.open` 类约定），同时覆盖 JS 注入的栏和
+   settings.html 载入的栏。
+3. `init` 里 `if (#slp-fab 已存在) return` 会跳过后面的 `registerSettingsSection`。
+   修：浮动按钮挂载改成幂等的 `ensureFloatingButton`，已存在就返回 true，
+   不再提前 return；`__slpInitialized` 守卫只在插件创建成功后才置位，
+   创建失败时延迟重试还能再试。
+4. `openPanel` 在 `#slp-root` 不存在时静默返回，`mountPanel` 抛错时没有任何可见反馈。
+   修：root 不存在就现场创建；挂载失败时在容器里显示错误文字并写 console.error。
+   延迟重试（1.5 秒 / 5 秒）改调幂等的 ensure 函数，不再调被守卫挡掉的 init。
+
+验证：`test/browser-init.test.js` 用 jsdom 模拟 ST 页面（无 jQuery / 有 jQuery 两种），
+把 `index.js` 当 ES 模块真实加载执行，用真实 DOM click 事件点每一条入口
+（浮动按钮、设置栏标题、设置栏按钮、settings.html 按钮），并覆盖宿主 context
+为 null 时点开面板不报错。jsdom 只用于测试，不进生产代码、不进 package.json。

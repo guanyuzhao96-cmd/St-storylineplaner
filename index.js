@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.2',
+    version: '1.0.3',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -158,70 +158,85 @@ export function createPlugin({ contextGetter = null } = {}) {
 }
 
 // SillyTavern 宿主加载时自动初始化。
-// 之前只认 jQuery（`typeof globalThis.jQuery === 'function'` 才初始化）是真 bug：
-// 不同 ST 版本 / 托管端（例如 e.chr1.com 这类手机端）jQuery 可能不是全局量，
-// 或者扩展脚本加载时 jQuery 还没就绪，结果插件根本不初始化，
-// 浮动按钮不出现、window.storylinePlanner 也不存在，而且失败全程静默。
-// 现在不依赖 jQuery：DOM 就绪就初始化，jQuery ready 和 1.5 秒延迟重试都走
-// 同一个带 guard 的入口；挂载失败时往控制台写错误，不再静默吞掉。
-// node --test 里没有 document，自动跳过，不影响测试。
-// 面板以一个可收起的浮动按钮 + 面板容器挂在 body 上，点按钮展开/收起。
-function initStorylinePlanner() {
-  if (globalThis.__slpInitialized) return;
-  globalThis.__slpInitialized = true;
-  let plugin;
-  try {
-    plugin = createPlugin({ contextGetter: () => globalThis.SillyTavern?.getContext?.() ?? null });
-  } catch (e) {
-    console.error('[storyline-planner] 创建插件失败', e);
-    return;
-  }
-  globalThis.storylinePlanner = plugin;
-  try { plugin.onChatChanged(); } catch (e) { console.error('[storyline-planner] 读取作用域失败', e); }
-  // 打开面板（浮动按钮和设置页入口共用）：显示容器，首次打开时挂载面板。
-  const openPanel = () => {
+// v1.0.1 只认 jQuery 是真 bug；v1.0.2 又暴露了四个（2026-12-04 真机反馈：
+// 设置抽屉里的入口出现了，但点开没反应）：
+//  (1) settings.html 的按钮用内联 onclick，宿主载入设置抽屉时可能剥掉/不执行；
+//  (2) JS 注入的设置栏完全没有自己的折叠处理，点标题展开全靠宿主抽屉处理器——
+//      宿主只在抽屉初次加载时绑定，后注入的栏点标题没反应，里面的按钮根本点不到；
+//  (3) init 里 `if (fab 已存在) return` 会跳过后面的 registerSettingsSection；
+//  (4) openPanel 在 #slp-root 不存在时静默返回，mountPanel 抛错时也没有任何可见反馈。
+// v1.0.3 的修法：初始化不依赖 jQuery；浮动按钮/设置栏/面板打开全部做成幂等的
+// ensure/open 函数（没有提前 return）；设置栏的折叠和按钮点击走 document 级委托
+// （只装一次，同时覆盖 JS 注入的栏和 settings.html 载入的栏）；openPanel 会现场
+// 重建 #slp-root，挂载失败时在容器里显示错误文字。挂载失败一律写 console.error，
+// 不再静默吞掉。node --test 里没有 document，自动跳过，不影响测试。
+
+// 打开面板（浮动按钮和设置页入口共用）：显示容器，首次打开时挂载面板。
+// #slp-root 不存在就现场创建；mountPanel 抛错时在容器里显示错误，不静默。
+function openPanelFor(plugin) {
+  return () => {
     const doc = globalThis.document;
-    const root = doc?.getElementById('slp-root');
-    if (!root) return;
+    if (!doc?.body) return false;
+    let root = doc.getElementById('slp-root');
+    if (!root) {
+      root = doc.createElement('div');
+      root.id = 'slp-root';
+      root.style.display = 'none';
+      doc.body.appendChild(root);
+    }
     root.style.display = 'block';
     if (!root.dataset.mounted) {
-      plugin.mountPanel(root);
-      root.dataset.mounted = '1';
+      try {
+        plugin.mountPanel(root);
+        root.dataset.mounted = '1';
+      } catch (e) {
+        console.error('[storyline-planner] 挂载面板失败', e);
+        const p = doc.createElement('p');
+        p.className = 'slp-warn';
+        p.textContent = `面板挂载失败：${e?.message ?? e}（数据未改动，刷新页面或更新扩展后重试）`;
+        root.append(p);
+        return false;
+      }
     }
+    return true;
   };
-  globalThis.storylinePlanner.openPanel = openPanel;
+}
+
+// 幂等挂载浮动按钮 + 面板容器：已存在就直接返回 true，绝不提前 return 出 init。
+function ensureFloatingButton(plugin, openPanel) {
   try {
     const doc = globalThis.document;
-    if (!doc?.body) return;
-    if (doc.getElementById('slp-fab')) return;
-    const root = doc.createElement('div');
-    root.id = 'slp-root';
-    root.style.display = 'none';
-    doc.body.appendChild(root);
+    if (!doc?.body) return false;
+    let root = doc.getElementById('slp-root');
+    if (!root) {
+      root = doc.createElement('div');
+      root.id = 'slp-root';
+      root.style.display = 'none';
+      doc.body.appendChild(root);
+    }
+    if (doc.getElementById('slp-fab')) return true;
     const btn = doc.createElement('button');
     btn.id = 'slp-fab';
     btn.className = 'slp-fab';
     btn.textContent = '故事线';
     btn.addEventListener('click', () => {
-      const show = root.style.display === 'none';
-      root.style.display = show ? 'block' : 'none';
-      if (show && !root.dataset.mounted) {
-        plugin.mountPanel(root);
-        root.dataset.mounted = '1';
-      }
+      const r = doc.getElementById('slp-root');
+      if (!r || r.style.display === 'none') openPanel();
+      else r.style.display = 'none';
     });
     doc.body.appendChild(btn);
+    return true;
   } catch (e) {
     console.error('[storyline-planner] 挂载浮动按钮失败', e);
+    return false;
   }
-  // 在酒馆的扩展设置抽屉里注册一个入口（2026-12-04 真机反馈：用户在设置抽屉的
-  // 扩展列表里找不到“故事线规划”这一栏——因为之前只挂了浮动按钮，从没往设置抽屉
-  // 里注册过。抽屉容器是 #extensions_settings；settings.html 是另一条并行入口，
-  // 两边都用 .slp-settings-section 标记去重，只留一个）。
-  registerSettingsSection(openPanel);
 }
 
-function registerSettingsSection(openPanel) {
+// 在酒馆的扩展设置抽屉（#extensions_settings）里注册一个入口。
+// settings.html 是另一条并行入口，两边都用 .slp-settings-section 标记去重，只留一个。
+// 按钮不用内联 onclick（宿主载入 settings.html 时可能不执行），也不在这里直接挂
+// 监听器——点击统一走下面的 document 级委托。
+function registerSettingsSection() {
   try {
     const doc = globalThis.document;
     const container = doc?.getElementById('extensions_settings');
@@ -233,15 +248,76 @@ function registerSettingsSection(openPanel) {
     const content = section.querySelector('.inline-drawer-content');
     const btn = doc.createElement('input');
     btn.type = 'button';
-    btn.className = 'menu_button';
+    btn.className = 'menu_button slp-settings-open-btn';
     btn.value = '打开故事线面板';
-    btn.addEventListener('click', () => { try { openPanel(); } catch (e) { console.error('[storyline-planner] 打开面板失败', e); } });
     content.appendChild(btn);
     container.appendChild(section);
     return true;
   } catch (e) {
     console.error('[storyline-planner] 注册设置入口失败', e);
     return false;
+  }
+}
+
+// document 级委托（只装一次）：设置栏的折叠 + “打开故事线面板”按钮。
+// 同时覆盖两条来源的栏——JS 注入的，和 ST 载入 settings.html 的。
+// 折叠用内联 style 切换，不依赖宿主抽屉处理器的绑定时机和 .open 类约定；
+// 内联 style 优先于宿主样式表，宿主再怎么切换类也不会把展开状态抵消回去。
+// 按钮不用内联 onclick，宿主怎么载入 settings.html 都不影响。
+function installSettingsDelegation(openPanel) {
+  if (installSettingsDelegation.installed) return;
+  installSettingsDelegation.installed = true;
+  const doc = globalThis.document;
+  if (!doc?.addEventListener) return;
+  doc.addEventListener('click', (ev) => {
+    const target = ev?.target;
+    if (!target || typeof target.closest !== 'function') return;
+    if (target.closest('.slp-settings-open-btn')) {
+      try { openPanel(); } catch (e) { console.error('[storyline-planner] 打开面板失败', e); }
+      return;
+    }
+    const toggle = target.closest('.slp-settings-section .inline-drawer-toggle');
+    if (toggle) {
+      const section = toggle.closest('.slp-settings-section');
+      const content = section?.querySelector('.inline-drawer-content');
+      if (content) {
+        const willShow = content.style.display !== 'block';
+        content.style.display = willShow ? 'block' : 'none';
+        section.classList.toggle('slp-open', willShow);
+      }
+    }
+  });
+}
+
+function initStorylinePlanner() {
+  if (globalThis.__slpInitialized) return;
+  let plugin;
+  try {
+    plugin = createPlugin({ contextGetter: () => globalThis.SillyTavern?.getContext?.() ?? null });
+  } catch (e) {
+    console.error('[storyline-planner] 创建插件失败', e);
+    return; // guard 不置位，延迟重试还能再试一次
+  }
+  globalThis.__slpInitialized = true;
+  globalThis.storylinePlanner = plugin;
+  try { plugin.onChatChanged(); } catch (e) { console.error('[storyline-planner] 读取作用域失败', e); }
+  const openPanel = openPanelFor(plugin);
+  globalThis.storylinePlanner.openPanel = openPanel;
+  installSettingsDelegation(openPanel);
+  ensureFloatingButton(plugin, openPanel);
+  registerSettingsSection();
+}
+
+// 延迟重试：body / 设置抽屉可能是后出现的。全部是幂等操作，已挂载的直接返回。
+// 注意不直接调 initStorylinePlanner——guard 会把它挡掉，重试就没意义了。
+function retryMount() {
+  try {
+    const plugin = globalThis.storylinePlanner;
+    if (!plugin?.openPanel) return;
+    ensureFloatingButton(plugin, plugin.openPanel);
+    registerSettingsSection();
+  } catch (e) {
+    console.error('[storyline-planner] 重试挂载失败', e);
   }
 }
 
@@ -254,15 +330,8 @@ if (typeof document !== 'undefined') {
   if (typeof globalThis.jQuery === 'function') {
     try { globalThis.jQuery(initStorylinePlanner); } catch { /* 忽略，上面已初始化 */ }
   }
-  setTimeout(initStorylinePlanner, 1500);
-  // 设置抽屉是后加载的：初始化时容器可能还没出现，2 秒 / 5 秒后再试一次注册
-  //（registerSettingsSection 自带去重，已注册过就直接返回）。
-  setTimeout(() => {
-    try { globalThis.storylinePlanner && registerSettingsSection(globalThis.storylinePlanner.openPanel); } catch { /* 忽略 */ }
-  }, 2000);
-  setTimeout(() => {
-    try { globalThis.storylinePlanner && registerSettingsSection(globalThis.storylinePlanner.openPanel); } catch { /* 忽略 */ }
-  }, 5000);
+  setTimeout(retryMount, 1500);
+  setTimeout(retryMount, 5000);
 }
 
 export default createPlugin;

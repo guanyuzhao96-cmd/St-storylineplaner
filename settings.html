@@ -1,7 +1,10 @@
 <!-- 故事线规划：酒馆扩展设置抽屉里的入口。
      SillyTavern 会把扩展根目录的 settings.html 载入设置抽屉；如果宿主没载入它，
      index.js 里的 registerSettingsSection 会用同样的标记（.slp-settings-section）
-     再注册一次，两边去重，只留一个。 -->
+     再注册一次，两边去重，只留一个。
+     注意：按钮不要用内联 onclick（宿主载入 settings.html 时可能剥掉/不执行，
+     2026-12-04 真机反馈就是点了没反应）。按钮只带 .slp-settings-open-btn 类，
+     点击由 index.js 里 document 级的委托统一处理；栏的折叠也是同一处委托处理。 -->
 <div class="slp-settings-section inline-drawer">
   <div class="inline-drawer-toggle inline-drawer-header">
     <b>故事线规划</b>
@@ -9,7 +12,7 @@
   </div>
   <div class="inline-drawer-content">
     <p>点/线/面按世界书切分，交叉事件共享结果，优化模式可改角色资料。</p>
-    <input type="button" class="menu_button" value="打开故事线面板" onclick="window.storylinePlanner && window.storylinePlanner.openPanel && window.storylinePlanner.openPanel()" />
+    <input type="button" class="menu_button slp-settings-open-btn" value="打开故事线面板" />
     <p class="slp-hidden-note">面板也可以点页面右下角紫色的「故事线」浮动按钮打开。</p>
   </div>
 </div>
