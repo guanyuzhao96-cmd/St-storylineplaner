@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.0',
+    version: '1.0.1',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
