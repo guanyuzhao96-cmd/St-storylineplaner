@@ -157,37 +157,63 @@ export function createPlugin({ contextGetter = null } = {}) {
   return plugin;
 }
 
-// SillyTavern 宿主加载时自动初始化：宿主环境才有 jQuery / SillyTavern 全局量，
-// node --test 里没有，自动跳过，不影响测试。
+// SillyTavern 宿主加载时自动初始化。
+// 之前只认 jQuery（`typeof globalThis.jQuery === 'function'` 才初始化）是真 bug：
+// 不同 ST 版本 / 托管端（例如 e.chr1.com 这类手机端）jQuery 可能不是全局量，
+// 或者扩展脚本加载时 jQuery 还没就绪，结果插件根本不初始化，
+// 浮动按钮不出现、window.storylinePlanner 也不存在，而且失败全程静默。
+// 现在不依赖 jQuery：DOM 就绪就初始化，jQuery ready 和 1.5 秒延迟重试都走
+// 同一个带 guard 的入口；挂载失败时往控制台写错误，不再静默吞掉。
+// node --test 里没有 document，自动跳过，不影响测试。
 // 面板以一个可收起的浮动按钮 + 面板容器挂在 body 上，点按钮展开/收起。
-if (typeof globalThis !== 'undefined' && typeof globalThis.jQuery === 'function') {
-  globalThis.jQuery(() => {
-    const plugin = createPlugin({ contextGetter: () => globalThis.SillyTavern?.getContext?.() ?? null });
-    globalThis.storylinePlanner = plugin;
-    plugin.onChatChanged();
-    try {
-      const doc = globalThis.document;
-      if (doc?.body) {
-        const root = doc.createElement('div');
-        root.id = 'slp-root';
-        root.style.display = 'none';
-        doc.body.appendChild(root);
-        const btn = doc.createElement('button');
-        btn.id = 'slp-fab';
-        btn.className = 'slp-fab';
-        btn.textContent = '故事线';
-        btn.addEventListener('click', () => {
-          const show = root.style.display === 'none';
-          root.style.display = show ? 'block' : 'none';
-          if (show && !root.dataset.mounted) {
-            plugin.mountPanel(root);
-            root.dataset.mounted = '1';
-          }
-        });
-        doc.body.appendChild(btn);
+function initStorylinePlanner() {
+  if (globalThis.__slpInitialized) return;
+  globalThis.__slpInitialized = true;
+  let plugin;
+  try {
+    plugin = createPlugin({ contextGetter: () => globalThis.SillyTavern?.getContext?.() ?? null });
+  } catch (e) {
+    console.error('[storyline-planner] 创建插件失败', e);
+    return;
+  }
+  globalThis.storylinePlanner = plugin;
+  try { plugin.onChatChanged(); } catch (e) { console.error('[storyline-planner] 读取作用域失败', e); }
+  try {
+    const doc = globalThis.document;
+    if (!doc?.body) return;
+    if (doc.getElementById('slp-fab')) return;
+    const root = doc.createElement('div');
+    root.id = 'slp-root';
+    root.style.display = 'none';
+    doc.body.appendChild(root);
+    const btn = doc.createElement('button');
+    btn.id = 'slp-fab';
+    btn.className = 'slp-fab';
+    btn.textContent = '故事线';
+    btn.addEventListener('click', () => {
+      const show = root.style.display === 'none';
+      root.style.display = show ? 'block' : 'none';
+      if (show && !root.dataset.mounted) {
+        plugin.mountPanel(root);
+        root.dataset.mounted = '1';
       }
-    } catch { /* 面板挂载失败不影响插件核心功能 */ }
-  });
+    });
+    doc.body.appendChild(btn);
+  } catch (e) {
+    console.error('[storyline-planner] 挂载浮动按钮失败', e);
+  }
+}
+
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initStorylinePlanner, { once: true });
+  } else {
+    initStorylinePlanner();
+  }
+  if (typeof globalThis.jQuery === 'function') {
+    try { globalThis.jQuery(initStorylinePlanner); } catch { /* 忽略，上面已初始化 */ }
+  }
+  setTimeout(initStorylinePlanner, 1500);
 }
 
 export default createPlugin;

@@ -39,5 +39,7 @@
 .slp-toast-error { color: #b3261e; }
 .slp-toast-info { color: inherit; }
 .slp-status { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--hatch-widget-border, #8884); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.slp-fab { position: fixed; right: 16px; bottom: 16px; z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; }
+/* 浮动按钮必须自带底色/文字色：之前只有定位和圆角，没有背景色，
+   在深色主题下几乎看不见（2026-12-04 真机反馈：按钮“没有”）。 */
+.slp-fab { position: fixed; right: 16px; bottom: 16px; z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; background: #6d28d9; color: #fff; border: 1px solid #6d28d9; box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 14px; }
 #slp-root { position: fixed; right: 16px; bottom: 64px; z-index: 9998; width: min(720px, 92vw); max-height: 80vh; overflow: auto; background: var(--hatch-widget-bg, #fff); border: 1px solid var(--hatch-widget-border, #8888); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 24px var(--hatch-widget-shadow, #0003); }
