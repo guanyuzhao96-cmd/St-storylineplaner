@@ -1,0 +1,10 @@
+{
+  "description": "SillyTavern 插件：点线面按世界书切分的故事线规划，交叉事件共享结果。",
+  "name": "storyline-planner",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}
