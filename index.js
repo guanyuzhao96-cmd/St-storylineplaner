@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.4',
+    version: '1.0.5',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -176,6 +176,12 @@ export function createPlugin({ contextGetter = null } = {}) {
 // v1.0.4 的修法：插件不再碰折叠，只留按钮的 document 级委托；折叠永远交给宿主。
 // 回归测试 test/real-st-drawer.test.js 因此必须带上宿主的折叠处理器（真 jQuery +
 // script.js 原文的 slideToggle 委托）一起跑，否则测不到这个 bug。
+// v1.0.5 的修法：按钮再加一道直绑监听。document 级委托是后备，但它依赖事件一路
+// 冒泡到 document；宿主注入的脚本或其他扩展一旦在祖先上 stopPropagation，委托就
+// 收不到。直绑监听在目标阶段就触发，不受祖先拦截影响；openPanel 是幂等的，直绑
+// 和委托同时触发也只会打开一次。真机上 1.0.4 的按钮点了没反应、模拟里却好的，
+// 直绑就是针对这一类“委托到不了”的情况加的保险，同时版本号升到 1.0.5 让宿主
+// 的更新检查能发现新代码（只改注释不升版，手机上可能一直跑旧模块）。
 
 // 打开面板（浮动按钮和设置页入口共用）：显示容器，首次打开时挂载面板。
 // #slp-root 不存在就现场创建；mountPanel 抛错时在容器里显示错误，不静默。
@@ -238,17 +244,44 @@ function ensureFloatingButton(plugin, openPanel) {
   }
 }
 
+// 给“打开故事线面板”按钮直绑点击监听（v1.0.5）。
+// document 级委托是后备，但它依赖事件一路冒泡到 document；
+// 宿主注入的脚本或其他扩展一旦在祖先上 stopPropagation，委托就收不到。
+// 直绑监听在目标阶段就触发，不受祖先拦截影响。openPanel 是幂等的，
+// 直绑和委托同时触发也只会打开一次，不会重复挂载。
+function bindOpenButton(btn, openPanel) {
+  if (!btn || btn.dataset.slpBound === '1' || typeof openPanel !== 'function') return false;
+  btn.dataset.slpBound = '1';
+  btn.addEventListener('click', () => {
+    try { openPanel(); } catch (e) { console.error('[storyline-planner] 打开面板失败', e); }
+  });
+  return true;
+}
+
+// 扫一遍抽屉里所有打开面板按钮，直绑还没绑过的——覆盖宿主载入 settings.html
+// 的那份栏（它不是插件建的，建的时候没机会直绑）。
+function bindAllOpenButtons(openPanel) {
+  try {
+    const doc = globalThis.document;
+    if (!doc?.querySelectorAll) return;
+    doc.querySelectorAll('.slp-settings-open-btn').forEach((b) => bindOpenButton(b, openPanel));
+  } catch (e) {
+    console.error('[storyline-planner] 直绑打开按钮失败', e);
+  }
+}
+
 // 在酒馆的扩展设置抽屉（#extensions_settings）里注册一个入口。
 // settings.html 是另一条并行入口，两边都用 .slp-settings-section 标记去重，只留一个。
-// 按钮不用内联 onclick（宿主载入 settings.html 时可能不执行），也不在这里直接挂
-// 监听器——点击统一走下面的 document 级委托。
+// 按钮不用内联 onclick（宿主载入 settings.html 时可能不执行）；
+// 点击主走直绑监听（建按钮时就绑，见 bindOpenButton），document 级委托是后备，
+// 两条都触发时 openPanel 幂等，只打开一次。
 // 栏的折叠不要自己管：宿主对全站所有 .inline-drawer 都有一个 document 级委托
 // （script.js 的 $(document).on('click', '.inline-drawer-toggle', …) + slideToggle），
 // 任何后来加进来的栏它都会管。v1.0.3 自己又写了一份折叠处理，两份折叠在同一次
 // 点击里各执行一次、互相抵消，栏看起来就是“点开没反应”（2026-12-07 真机复现：
 // 带宿主处理器的模拟里点一次、点两次内容都保持隐藏，而只跑插件自己的那份时是好的）。
 // 所以这里只注册栏，不绑折叠；折叠永远交给宿主。
-function registerSettingsSection() {
+function registerSettingsSection(openPanel) {
   try {
     const doc = globalThis.document;
     const container = doc?.getElementById('extensions_settings');
@@ -262,6 +295,7 @@ function registerSettingsSection() {
     btn.type = 'button';
     btn.className = 'menu_button slp-settings-open-btn';
     btn.value = '打开故事线面板';
+    bindOpenButton(btn, openPanel);
     content.appendChild(btn);
     container.appendChild(section);
     return true;
@@ -271,7 +305,7 @@ function registerSettingsSection() {
   }
 }
 
-// document 级委托（只装一次）：只处理“打开故事线面板”按钮。
+// document 级委托（只装一次）：只处理“打开故事线面板”按钮，是直绑的后备。
 // 同时覆盖两条来源的栏——JS 注入的，和 ST 载入 settings.html 的。
 // 按钮不用内联 onclick，宿主怎么载入 settings.html 都不影响。
 // 注意：这里故意不处理栏的折叠。折叠是宿主的全局委托在管（见上面），
@@ -309,7 +343,8 @@ function initStorylinePlanner() {
   globalThis.storylinePlanner.openPanel = openPanel;
   installSettingsDelegation(openPanel);
   ensureFloatingButton(plugin, openPanel);
-  registerSettingsSection();
+  registerSettingsSection(openPanel);
+  bindAllOpenButtons(openPanel); // 宿主已载入 settings.html 的那份栏也直绑上
 }
 
 // 延迟重试：body / 设置抽屉可能是后出现的。全部是幂等操作，已挂载的直接返回。
@@ -319,7 +354,8 @@ function retryMount() {
     const plugin = globalThis.storylinePlanner;
     if (!plugin?.openPanel) return;
     ensureFloatingButton(plugin, plugin.openPanel);
-    registerSettingsSection();
+    registerSettingsSection(plugin.openPanel);
+    bindAllOpenButtons(plugin.openPanel); // 后出现的 settings.html 栏也直绑上
   } catch (e) {
     console.error('[storyline-planner] 重试挂载失败', e);
   }

@@ -161,3 +161,21 @@ test('d. 宿主载入 settings.html 的栏：同样由宿主委托折叠，能�
   section.querySelector('.slp-settings-open-btn').click();
   assert.equal(document.getElementById('slp-root').style.display, 'block');
 });
+
+test('e. 祖先在冒泡阶段拦截时：按钮的直绑监听仍能打开面板（v1.0.5）', async (t) => {
+  const { JSDOM } = { JSDOM: await loadJsdom() };
+  const h = await boot(JSDOM);
+  t.after(() => h.cleanup());
+  const section = document.querySelector('.slp-settings-section');
+  assert.ok(section, '设置栏应存在');
+  const btn = section.querySelector('.slp-settings-open-btn');
+  assert.equal(btn.dataset.slpBound, '1', '按钮建好时就应已直绑');
+  // 模拟宿主注入脚本或其他扩展在祖先上 stopPropagation：事件到不了 document，
+  // 委托和宿主的折叠都收不到；但直绑监听在目标阶段先触发，不受影响。
+  section.addEventListener('click', (ev) => ev.stopPropagation());
+  btn.click();
+  const root = document.getElementById('slp-root');
+  assert.equal(root.style.display, 'block', '直绑应打开面板（v1.0.4 在这里失败：委托被拦就没反应）');
+  assert.equal(root.dataset.mounted, '1');
+  assert.equal(root.querySelectorAll('.slp-panel').length, 1, '直绑和委托同时触发也不应重复挂载');
+});
