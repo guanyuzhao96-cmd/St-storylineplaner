@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.3',
+    version: '1.0.4',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -170,6 +170,12 @@ export function createPlugin({ contextGetter = null } = {}) {
 // （只装一次，同时覆盖 JS 注入的栏和 settings.html 载入的栏）；openPanel 会现场
 // 重建 #slp-root，挂载失败时在容器里显示错误文字。挂载失败一律写 console.error，
 // 不再静默吞掉。node --test 里没有 document，自动跳过，不影响测试。
+// v1.0.3 仍没修好真机（2026-12-07 同样反馈“点开没反应”）：jsdom 测试里没有宿主
+// 自己的折叠处理器，所以只测了插件那份折叠；真机上宿主也有一个全局折叠委托，
+// 两份折叠在同一次点击里各跑一次、互相抵消，栏永远打不开。
+// v1.0.4 的修法：插件不再碰折叠，只留按钮的 document 级委托；折叠永远交给宿主。
+// 回归测试 test/real-st-drawer.test.js 因此必须带上宿主的折叠处理器（真 jQuery +
+// script.js 原文的 slideToggle 委托）一起跑，否则测不到这个 bug。
 
 // 打开面板（浮动按钮和设置页入口共用）：显示容器，首次打开时挂载面板。
 // #slp-root 不存在就现场创建；mountPanel 抛错时在容器里显示错误，不静默。
@@ -236,6 +242,12 @@ function ensureFloatingButton(plugin, openPanel) {
 // settings.html 是另一条并行入口，两边都用 .slp-settings-section 标记去重，只留一个。
 // 按钮不用内联 onclick（宿主载入 settings.html 时可能不执行），也不在这里直接挂
 // 监听器——点击统一走下面的 document 级委托。
+// 栏的折叠不要自己管：宿主对全站所有 .inline-drawer 都有一个 document 级委托
+// （script.js 的 $(document).on('click', '.inline-drawer-toggle', …) + slideToggle），
+// 任何后来加进来的栏它都会管。v1.0.3 自己又写了一份折叠处理，两份折叠在同一次
+// 点击里各执行一次、互相抵消，栏看起来就是“点开没反应”（2026-12-07 真机复现：
+// 带宿主处理器的模拟里点一次、点两次内容都保持隐藏，而只跑插件自己的那份时是好的）。
+// 所以这里只注册栏，不绑折叠；折叠永远交给宿主。
 function registerSettingsSection() {
   try {
     const doc = globalThis.document;
@@ -259,11 +271,11 @@ function registerSettingsSection() {
   }
 }
 
-// document 级委托（只装一次）：设置栏的折叠 + “打开故事线面板”按钮。
+// document 级委托（只装一次）：只处理“打开故事线面板”按钮。
 // 同时覆盖两条来源的栏——JS 注入的，和 ST 载入 settings.html 的。
-// 折叠用内联 style 切换，不依赖宿主抽屉处理器的绑定时机和 .open 类约定；
-// 内联 style 优先于宿主样式表，宿主再怎么切换类也不会把展开状态抵消回去。
 // 按钮不用内联 onclick，宿主怎么载入 settings.html 都不影响。
+// 注意：这里故意不处理栏的折叠。折叠是宿主的全局委托在管（见上面），
+// 插件再写一份折叠就是 v1.0.3 的 bug：同一次点击被折叠两次，互相抵消。
 function installSettingsDelegation(openPanel) {
   if (installSettingsDelegation.installed) return;
   installSettingsDelegation.installed = true;
@@ -274,18 +286,10 @@ function installSettingsDelegation(openPanel) {
     if (!target || typeof target.closest !== 'function') return;
     if (target.closest('.slp-settings-open-btn')) {
       try { openPanel(); } catch (e) { console.error('[storyline-planner] 打开面板失败', e); }
-      return;
     }
-    const toggle = target.closest('.slp-settings-section .inline-drawer-toggle');
-    if (toggle) {
-      const section = toggle.closest('.slp-settings-section');
-      const content = section?.querySelector('.inline-drawer-content');
-      if (content) {
-        const willShow = content.style.display !== 'block';
-        content.style.display = willShow ? 'block' : 'none';
-        section.classList.toggle('slp-open', willShow);
-      }
-    }
+    // 栏的折叠不在这里处理：宿主的全局委托（$(document).on('click',
+    // '.inline-drawer-toggle', …) + slideToggle）会管所有 .inline-drawer，
+    // 插件再折叠一次就会互相抵消（v1.0.3 的真机 bug，见上面注释）。
   });
 }
 

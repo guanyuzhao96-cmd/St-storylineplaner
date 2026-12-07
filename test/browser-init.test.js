@@ -110,7 +110,7 @@ test('b. 真实点击浮动按钮：面板打开，8 个页签都在；再点一
   assert.equal(root.style.display, 'none', '再点一次应收起');
 });
 
-test('c. 设置栏：点标题能展开/收起，点“打开故事线面板”能打开面板', async (t) => {
+test('c. 设置栏：点“打开故事线面板”能打开面板；折叠由宿主负责，插件不自己折叠', async (t) => {
   const { JSDOM } = { JSDOM: await loadJsdom() };
   const h = await boot(JSDOM);
   t.after(() => h.cleanup());
@@ -118,14 +118,12 @@ test('c. 设置栏：点标题能展开/收起，点“打开故事线面板”�
   assert.ok(section, '设置栏应存在');
   const toggle = section.querySelector('.inline-drawer-toggle');
   const content = section.querySelector('.inline-drawer-content');
+  // v1.0.4：插件不再自己处理折叠（真机上会和宿主的 slideToggle 互相抵消，
+  // 见 test/real-st-drawer.test.js）。没有宿主处理器的裸环境里点标题
+  // 不应再改 display；折叠的真实覆盖在 real-st-drawer.test.js 里。
   toggle.click();
-  assert.equal(content.style.display, 'block', '点标题应展开内容');
-  assert.ok(section.classList.contains('slp-open'));
-  toggle.click();
-  assert.equal(content.style.display, 'none', '再点标题应收起');
-  // 点标题里的 <b> 文字（事件目标是子元素）同样要能展开
-  section.querySelector('.inline-drawer-toggle b').click();
-  assert.equal(content.style.display, 'block');
+  assert.equal(content.style.display, '', '插件不应再自己切换折叠的 inline display');
+  assert.ok(!section.classList.contains('slp-open'), '插件不应再自己加 slp-open');
   const btn = section.querySelector('.slp-settings-open-btn');
   assert.ok(btn, '应有打开面板按钮');
   assert.equal(btn.value, '打开故事线面板');
@@ -151,10 +149,11 @@ test('d. 模拟 ST 载入 settings.html：内联 HTML 塞进抽屉后，点里�
   const root = document.getElementById('slp-root');
   assert.equal(root.style.display, 'block', '点 settings.html 里的按钮应打开面板');
   assert.equal(root.dataset.mounted, '1');
-  // 同样，settings.html 的栏点标题也要能展开/收起
+  // v1.0.4：settings.html 的栏折叠同样由宿主负责，插件不自己折叠
+  //（真实覆盖见 test/real-st-drawer.test.js）；裸环境里点标题不应改 display。
   const content = section.querySelector('.inline-drawer-content');
   section.querySelector('.inline-drawer-toggle').click();
-  assert.equal(content.style.display, 'block');
+  assert.equal(content.style.display, '', '插件不应再自己切换折叠');
 });
 
 test('e. 宿主 context 为 null（未开世界书）：点开面板不报错、不白屏，显示未开世界书', async (t) => {

@@ -4,7 +4,8 @@
      再注册一次，两边去重，只留一个。
      注意：按钮不要用内联 onclick（宿主载入 settings.html 时可能剥掉/不执行，
      2026-12-04 真机反馈就是点了没反应）。按钮只带 .slp-settings-open-btn 类，
-     点击由 index.js 里 document 级的委托统一处理；栏的折叠也是同一处委托处理。 -->
+     点击由 index.js 里 document 级的委托统一处理；栏的折叠由宿主的全局委托处理，
+     插件不写自己的折叠（v1.0.3 两份折叠互相抵消的教训，见 index.js）。 -->
 <div class="slp-settings-section inline-drawer">
   <div class="inline-drawer-toggle inline-drawer-header">
     <b>故事线规划</b>
