@@ -7,39 +7,45 @@
 .slp-title { margin: 0; }
 .slp-badge { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 1px 8px; opacity: 0.85; }
 .slp-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-.slp-tab { border: 1px solid var(--hatch-widget-border, #8884); background: transparent; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+.slp-tab { border: 1px solid var(--SmartThemeBorderColor, #8886); background: transparent; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 .slp-tab-active { font-weight: 700; border-width: 2px; }
 .slp-content { min-height: 120px; }
-.slp-group { border: 1px solid var(--hatch-widget-border, #8884); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.slp-group { border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
 .slp-group-title { font-weight: 700; margin-bottom: 4px; }
-.slp-item { padding: 6px 0; border-top: 1px dashed var(--hatch-widget-border, #8884); }
+.slp-item { padding: 6px 0; border-top: 1px dashed var(--SmartThemeBorderColor, #8886); }
 .slp-item:first-of-type { border-top: none; }
 .slp-tag { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
 .slp-hidden-note { opacity: 0.7; font-size: 12px; }
 .slp-muted { opacity: 0.75; }
 .slp-empty { opacity: 0.8; }
-.slp-warn { color: #b3261e; }
+.slp-warn { color: #e57373; }
 .slp-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .slp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
 .slp-form { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .slp-field { display: block; margin: 6px 0; }
 .slp-field-input { display: block; width: 100%; }
 .slp-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
-.slp-input, .slp-select, .slp-textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--hatch-widget-border, #8888); border-radius: 6px; background: var(--hatch-widget-surface, transparent); color: var(--hatch-widget-text, inherit); }
+.slp-input, .slp-select, .slp-textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 6px; background: transparent; color: inherit; }
 .slp-input-wide, .slp-textarea { width: 100%; box-sizing: border-box; }
-.slp-btn { font: inherit; padding: 4px 10px; border: 1px solid var(--hatch-widget-border, #8888); border-radius: 6px; background: var(--hatch-widget-surface, transparent); color: var(--hatch-widget-text, inherit); cursor: pointer; }
+.slp-btn { font: inherit; padding: 4px 10px; border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 .slp-btn-sm { padding: 2px 8px; font-size: 12px; }
 .slp-btn-primary { font-weight: 700; }
-.slp-btn-danger { color: #b3261e; }
+.slp-btn-danger { color: #e57373; }
 .slp-btn:disabled { opacity: 0.5; cursor: default; }
-.slp-pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--hatch-widget-surface-muted, #8881); border-radius: 6px; padding: 6px 8px; max-height: 300px; overflow: auto; }
+.slp-pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #8882; border-radius: 6px; padding: 6px 8px; max-height: 300px; overflow: auto; }
 .slp-draft { border-style: dashed; border-width: 2px; }
 .slp-toast { margin: 6px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid currentColor; }
-.slp-toast-ok { color: #1b5e20; }
-.slp-toast-error { color: #b3261e; }
+.slp-toast-ok { color: #66bb6a; }
+.slp-toast-error { color: #e57373; }
 .slp-toast-info { color: inherit; }
-.slp-status { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--hatch-widget-border, #8884); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.slp-status { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--SmartThemeBorderColor, #8886); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 /* 浮动按钮必须自带底色/文字色：之前只有定位和圆角，没有背景色，
    在深色主题下几乎看不见（2026-12-04 真机反馈：按钮“没有”）。 */
-.slp-fab { position: fixed; right: 16px; bottom: 16px; z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; background: #6d28d9; color: #fff; border: 1px solid #6d28d9; box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 14px; }
-#slp-root { position: fixed; right: 16px; bottom: 64px; z-index: 9998; width: min(720px, 92vw); max-height: 80vh; overflow: auto; background: var(--hatch-widget-bg, #fff); border: 1px solid var(--hatch-widget-border, #8888); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 24px var(--hatch-widget-shadow, #0003); }
+/* 定位不能用 bottom：酒馆给 html 加了 -webkit-transform: translateZ(0)，
+   fixed 元素改相对 html 定位，手机上 html 高度塌成 0，bottom 锚定的元素
+   会跑到屏幕上方外面（2026-12-22 手机视口实测 fab y=-54，这就是手机上
+   点不开的原因）。改用 top: calc(100dvh - …) + translateY(-100%) 锚定。 */
+.slp-fab { position: fixed; right: 16px; top: calc(100vh - 16px); top: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); transform: translateY(-100%); z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; background: #6d28d9; color: #fff; border: 1px solid #6d28d9; box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 14px; }
+/* 面板底色/文字色跟随酒馆主题变量：之前用不存在的 --hatch-widget-* 变量，
+   回退成白底，而文字继承酒馆深色主题的浅色，深色主题下几乎看不见。 */
+#slp-root { position: fixed; right: 16px; top: calc(100vh - 64px); top: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)); transform: translateY(-100%); z-index: 9998; width: min(720px, calc(100vw - 32px)); max-height: 80vh; max-height: 80dvh; overflow: auto; background: var(--SmartThemeBlurTintColor, #222); color: var(--SmartThemeBodyColor, #eee); backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)); border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 24px var(--SmartThemeShadowColor, #0006); }
