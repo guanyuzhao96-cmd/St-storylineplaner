@@ -40,7 +40,7 @@ export function createPlugin({ contextGetter = null } = {}) {
   };
 
   const plugin = {
-    version: '1.0.6',
+    version: '1.0.7',
     host, store,
     getScope, scopedData,
     // 只注入当前作用域的资料；一本都没开时返回空字符串。
@@ -230,7 +230,8 @@ function ensureFloatingButton(plugin, openPanel) {
     const btn = doc.createElement('button');
     btn.id = 'slp-fab';
     btn.className = 'slp-fab';
-    btn.textContent = '故事线';
+    btn.textContent = '线';
+    btn.title = '故事线规划';
     btn.addEventListener('click', () => {
       const r = doc.getElementById('slp-root');
       if (!r || r.style.display === 'none') openPanel();

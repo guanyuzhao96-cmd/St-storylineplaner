@@ -1,23 +1,128 @@
-/* 故事线规划 v1.0：面板样式，全部以 .slp- 开头，避免与宿主和其他插件冲突。 */
-.slp-panel { font-size: 14px; line-height: 1.5; max-width: 720px; }
+/* 故事线规划：面板样式，布局与配色对齐原版「构画」
+   （右侧浮窗 + 左侧竖排导航栏 + 橙色主色 + 深色底），全部以 .slp- 开头。 */
+#slp-root {
+  --slp-accent: #f59e0b;
+  --slp-accent-text: #1a1205;
+  --slp-border: var(--SmartThemeBorderColor, rgba(255, 255, 255, 0.14));
+  position: fixed;
+  right: 12px;
+  /* 定位不能用 bottom：酒馆给 html 加了 -webkit-transform: translateZ(0)，
+     fixed 元素改相对 html 定位，手机上 html 高度塌成 0，bottom 锚定的元素
+     会跑到屏幕上方外面（2026-12-22 手机视口实测 fab y=-54）。
+     top 锚定从屏幕顶边算，桌面手机都成立。 */
+  top: 56px;
+  z-index: 9998;
+  width: min(430px, calc(100vw - 16px));
+  height: calc(100vh - 150px);
+  height: calc(100dvh - 150px);
+  max-height: 880px;
+  overflow: hidden;
+  background: var(--SmartThemeBlurTintColor, rgba(27, 27, 29, 0.97));
+  color: var(--SmartThemeBodyColor, #eee);
+  backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px));
+  border: 1px solid var(--slp-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 32px var(--SmartThemeShadowColor, rgba(0, 0, 0, 0.55));
+  font-size: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 600px) {
+  #slp-root { right: 8px; top: 8px; width: calc(100vw - 16px); height: calc(100dvh - 96px); }
+}
+.slp-panel { display: flex; height: 100%; min-height: 0; }
+
+/* 左侧竖排导航栏（对齐原版：图标 + 单字，选中橙色 + 圆点） */
+.slp-tabs {
+  flex: 0 0 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 10px 4px;
+  border-right: 1px solid var(--slp-border);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.slp-tabs::-webkit-scrollbar { display: none; }
+.slp-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 7px 2px 5px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  opacity: 0.72;
+  cursor: pointer;
+  font: inherit;
+}
+.slp-tab:hover { opacity: 1; background: rgba(127, 127, 127, 0.12); }
+.slp-tab-icon { font-size: 17px; font-weight: 700; line-height: 1.15; }
+.slp-tab-label { font-size: 10px; line-height: 1.2; white-space: nowrap; }
+.slp-tab-active { opacity: 1; color: var(--slp-accent); }
+.slp-tab-active::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--slp-accent);
+}
+
+/* 右侧主区：顶栏 + 内容滚动 + 底栏 */
+.slp-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.slp-header {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--slp-border);
+}
+.slp-title { font-size: 16px; font-weight: 700; margin-right: 2px; }
+.slp-badge { display: inline-block; font-size: 11px; border: 1px solid var(--slp-border); border-radius: 10px; padding: 1px 8px; opacity: 0.85; white-space: nowrap; }
+.slp-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  opacity: 0.7;
+  font-size: 15px;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.slp-close:hover { opacity: 1; background: rgba(127, 127, 127, 0.15); }
+.slp-content { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 10px 12px; }
+.slp-status {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--slp-border);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+
 .slp-panel h2, .slp-panel h3 { margin: 0.5em 0; }
 .slp-panel h2 { font-size: 16px; }
 .slp-panel h3 { font-size: 15px; }
-.slp-header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
-.slp-title { margin: 0; }
-.slp-badge { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 10px; padding: 1px 8px; opacity: 0.85; }
-.slp-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0; }
-.slp-tab { border: 1px solid var(--SmartThemeBorderColor, #8886); background: transparent; border-radius: 6px; padding: 4px 10px; cursor: pointer; }
-.slp-tab-active { font-weight: 700; border-width: 2px; }
-.slp-content { min-height: 120px; }
-.slp-group { border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+.slp-group { border: 1px solid var(--slp-border); border-radius: 10px; padding: 8px 10px; margin: 8px 0; }
 .slp-group-title { font-weight: 700; margin-bottom: 4px; }
-.slp-item { padding: 6px 0; border-top: 1px dashed var(--SmartThemeBorderColor, #8886); }
+.slp-item { padding: 6px 0; border-top: 1px dashed var(--slp-border); }
 .slp-item:first-of-type { border-top: none; }
 .slp-tag { display: inline-block; font-size: 12px; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-right: 4px; }
 .slp-hidden-note { opacity: 0.7; font-size: 12px; }
 .slp-muted { opacity: 0.75; }
-.slp-empty { opacity: 0.8; }
+.slp-empty { opacity: 0.8; text-align: center; padding: 24px 8px; }
 .slp-warn { color: #e57373; }
 .slp-toggle { display: flex; align-items: center; gap: 6px; margin: 8px 0; }
 .slp-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
@@ -25,27 +130,56 @@
 .slp-field { display: block; margin: 6px 0; }
 .slp-field-input { display: block; width: 100%; }
 .slp-check { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
-.slp-input, .slp-select, .slp-textarea { font: inherit; padding: 4px 6px; border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 6px; background: transparent; color: inherit; }
+.slp-input, .slp-select, .slp-textarea {
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid var(--slp-border);
+  border-radius: 8px;
+  background: rgba(127, 127, 127, 0.1);
+  color: inherit;
+}
 .slp-input-wide, .slp-textarea { width: 100%; box-sizing: border-box; }
-.slp-btn { font: inherit; padding: 4px 10px; border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
-.slp-btn-sm { padding: 2px 8px; font-size: 12px; }
-.slp-btn-primary { font-weight: 700; }
+.slp-btn {
+  font: inherit;
+  padding: 5px 12px;
+  border: 1px solid var(--slp-border);
+  border-radius: 999px;
+  background: rgba(127, 127, 127, 0.1);
+  color: inherit;
+  cursor: pointer;
+}
+.slp-btn:hover { background: rgba(127, 127, 127, 0.2); }
+.slp-btn-sm { padding: 2px 10px; font-size: 12px; }
+.slp-btn-primary { background: var(--slp-accent, #f59e0b); border-color: var(--slp-accent, #f59e0b); color: var(--slp-accent-text, #1a1205); font-weight: 700; }
+.slp-btn-primary:hover { background: #fbbf24; }
 .slp-btn-danger { color: #e57373; }
 .slp-btn:disabled { opacity: 0.5; cursor: default; }
-.slp-pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #8882; border-radius: 6px; padding: 6px 8px; max-height: 300px; overflow: auto; }
+.slp-pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: rgba(127, 127, 127, 0.14); border-radius: 8px; padding: 6px 8px; max-height: 300px; overflow: auto; }
 .slp-draft { border-style: dashed; border-width: 2px; }
-.slp-toast { margin: 6px 0; padding: 6px 8px; border-radius: 6px; border: 1px solid currentColor; }
+.slp-toast { margin: 6px 0; padding: 6px 8px; border-radius: 8px; border: 1px solid currentColor; }
 .slp-toast-ok { color: #66bb6a; }
 .slp-toast-error { color: #e57373; }
 .slp-toast-info { color: inherit; }
-.slp-status { margin-top: 10px; padding-top: 6px; border-top: 1px solid var(--SmartThemeBorderColor, #8886); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-/* 浮动按钮必须自带底色/文字色：之前只有定位和圆角，没有背景色，
-   在深色主题下几乎看不见（2026-12-04 真机反馈：按钮“没有”）。 */
-/* 定位不能用 bottom：酒馆给 html 加了 -webkit-transform: translateZ(0)，
-   fixed 元素改相对 html 定位，手机上 html 高度塌成 0，bottom 锚定的元素
-   会跑到屏幕上方外面（2026-12-22 手机视口实测 fab y=-54，这就是手机上
-   点不开的原因）。改用 top: calc(100dvh - …) + translateY(-100%) 锚定。 */
-.slp-fab { position: fixed; right: 16px; top: calc(100vh - 16px); top: calc(100dvh - 16px - env(safe-area-inset-bottom, 0px)); transform: translateY(-100%); z-index: 9999; padding: 8px 14px; border-radius: 20px; cursor: pointer; background: #6d28d9; color: #fff; border: 1px solid #6d28d9; box-shadow: 0 2px 10px rgba(0,0,0,.4); font-size: 14px; }
-/* 面板底色/文字色跟随酒馆主题变量：之前用不存在的 --hatch-widget-* 变量，
-   回退成白底，而文字继承酒馆深色主题的浅色，深色主题下几乎看不见。 */
-#slp-root { position: fixed; right: 16px; top: calc(100vh - 64px); top: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px)); transform: translateY(-100%); z-index: 9998; width: min(720px, calc(100vw - 32px)); max-height: 80vh; max-height: 80dvh; overflow: auto; background: var(--SmartThemeBlurTintColor, #222); color: var(--SmartThemeBodyColor, #eee); backdrop-filter: blur(var(--SmartThemeBlurStrength, 10px)); border: 1px solid var(--SmartThemeBorderColor, #8886); border-radius: 10px; padding: 10px 12px; box-shadow: 0 4px 24px var(--SmartThemeShadowColor, #0006); }
+
+/* 浮动按钮对齐原版：右下角小圆钮（深底 + 橙色字），自带底色保证深色主题可见。
+   top 锚定理由同 #slp-root；抬高到输入框上方，避免和发送按钮重叠。 */
+.slp-fab {
+  position: fixed;
+  right: 16px;
+  top: calc(100vh - 84px);
+  top: calc(100dvh - 84px - env(safe-area-inset-bottom, 0px));
+  transform: translateY(-100%);
+  z-index: 9999;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: #1f1f22;
+  color: #f59e0b;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1;
+}

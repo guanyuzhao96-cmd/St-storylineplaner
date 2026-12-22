@@ -86,8 +86,8 @@ test('a. 无 jQuery 加载后：浮动按钮存在且有紫色样式类，设置
   const fab = document.getElementById('slp-fab');
   assert.ok(fab, '应有 #slp-fab');
   assert.equal(fab.className, 'slp-fab');
-  assert.equal(fab.textContent, '故事线');
-  assert.match(STYLE_CSS, /\.slp-fab\s*\{[^}]*background:\s*#6d28d9/, '浮动按钮样式应有紫色底色（深色主题下可见）');
+  assert.equal(fab.textContent, '线');
+  assert.match(STYLE_CSS, /\.slp-fab\s*\{[^}]*background:\s*#1f1f22/, '浮动按钮样式应有深色底色（深色主题下可见）');
   assert.ok(document.querySelector('.slp-settings-section'), '设置抽屉里应有 .slp-settings-section');
   assert.ok(globalThis.storylinePlanner, '应挂上 window.storylinePlanner');
   assert.equal(typeof globalThis.storylinePlanner.openPanel, 'function');
@@ -103,7 +103,7 @@ test('b. 真实点击浮动按钮：面板打开，8 个页签都在；再点一
   fab.click(); // 真实 DOM click 事件，不是直接调函数
   assert.equal(root.style.display, 'block');
   assert.equal(root.dataset.mounted, '1');
-  const labels = [...root.querySelectorAll('.slp-tab')].map((b) => b.textContent);
+  const labels = [...root.querySelectorAll('.slp-tab')].map((b) => b.dataset.label);
   assert.deepEqual(labels, TABS);
   assert.ok(root.querySelector('.slp-panel'), '面板壳应已挂载');
   fab.click();
@@ -178,7 +178,7 @@ test('f. 有 jQuery 的变体：同样能加载，浮动按钮点击能打开面
   fab.click();
   assert.equal(document.getElementById('slp-root').style.display, 'block');
   assert.deepEqual(
-    [...document.querySelectorAll('.slp-tab')].map((b) => b.textContent),
+    [...document.querySelectorAll('.slp-tab')].map((b) => b.dataset.label),
     TABS,
   );
 });

@@ -143,7 +143,7 @@ test('c. 展开后点“打开故事线面板”：面板打开，8 个页签都
   assert.equal(root.style.display, 'block', '点按钮应打开面板');
   assert.equal(root.dataset.mounted, '1');
   assert.deepEqual(
-    [...root.querySelectorAll('.slp-tab')].map((b) => b.textContent),
+    [...root.querySelectorAll('.slp-tab')].map((b) => b.dataset.label),
     ['点线面', '交叉', '间', '优化', '方向', '备份/快照', '棱·坐标·记忆·暗账·历法', '导入导出'],
   );
 });
